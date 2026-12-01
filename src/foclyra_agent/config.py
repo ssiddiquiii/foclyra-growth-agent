@@ -15,6 +15,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    search_provider: str = "duckduckgo"
     brave_api_key: str = ""
     ollama_base_url: str = "http://localhost:11434"
     classifier_model: str = "qwen3.5:4b"

@@ -12,7 +12,9 @@ from foclyra_agent.config import Settings, get_settings
 from foclyra_agent.llm.ollama import OllamaLLMClient
 from foclyra_agent.models import RelevanceLevel, ReviewStatus
 from foclyra_agent.pipeline import DiscoveryPipeline
+from foclyra_agent.search.base import SearchProvider
 from foclyra_agent.search.brave import BraveSearchProvider
+from foclyra_agent.search.duckduckgo import DuckDuckGoSearchProvider
 from foclyra_agent.storage.db import LeadRepository
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
@@ -53,16 +55,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @app.post("/discover")
-    async def run_discovery(topic: Annotated[str, Form()]) -> RedirectResponse:
+    async def run_discovery(
+        topic: Annotated[str, Form()],
+        platform: Annotated[str, Form()] = "both",
+        timelimit: Annotated[str, Form()] = "m",
+    ) -> RedirectResponse:
         cleaned = topic.strip()
         if not cleaned:
             return RedirectResponse("/?message=Please+enter+a+search+topic.", status_code=303)
-        if not cfg.brave_api_key:
-            return RedirectResponse(
-                "/?message=BRAVE_API_KEY+is+not+set+in+.env.", status_code=303
-            )
 
-        provider = BraveSearchProvider(api_key=cfg.brave_api_key)
+        provider: SearchProvider
+        if cfg.search_provider.lower() == "brave":
+            if not cfg.brave_api_key:
+                return RedirectResponse(
+                    "/?message=BRAVE_API_KEY+is+not+set+in+.env.", status_code=303
+                )
+            provider = BraveSearchProvider(api_key=cfg.brave_api_key)
+        else:
+            platforms = ("reddit", "linkedin") if platform == "both" else (platform,)
+            tl = timelimit if timelimit in ("d", "w", "m") else None
+            provider = DuckDuckGoSearchProvider(platforms=platforms, timelimit=tl)
+
         llm = OllamaLLMClient(
             base_url=cfg.ollama_base_url,
             classifier_model=cfg.classifier_model,

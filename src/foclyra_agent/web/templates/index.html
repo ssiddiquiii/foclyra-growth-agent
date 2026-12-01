@@ -95,6 +95,16 @@
           placeholder="Enter topic (e.g. YouTube learning distractions, unfinished playlists)..."
           required
         />
+        <select name="platform" aria-label="Platform">
+          <option value="both" selected>Reddit + LinkedIn</option>
+          <option value="reddit">Reddit only</option>
+          <option value="linkedin">LinkedIn only</option>
+        </select>
+        <select name="timelimit" aria-label="Freshness">
+          <option value="w">Past Week</option>
+          <option value="m" selected>Past Month</option>
+          <option value="">Any Time</option>
+        </select>
         <button type="submit">Run Discovery</button>
       </form>
     </div>
