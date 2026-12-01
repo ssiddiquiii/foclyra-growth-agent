@@ -1,0 +1,42 @@
+[
+  {
+    "title": "Why I can never finish a YouTube coding course",
+    "snippet": "I open YouTube to study Python, click one recommended video, and two hours later I am watching cooking shorts.",
+    "expected_relevance": "high"
+  },
+  {
+    "title": "YouTube distraction is ruining my self-study",
+    "snippet": "Trying to learn system design from YouTube playlists but the sidebar recommendations always pull me away.",
+    "expected_relevance": "high"
+  },
+  {
+    "title": "My 40-video YouTube playlist sits at video 3",
+    "snippet": "Every time I bookmark a great educational playlist on YouTube I lose track of progress and abandon it.",
+    "expected_relevance": "high"
+  },
+  {
+    "title": "Struggling to stay consistent with online courses",
+    "snippet": "I have started 5 different online courses this year and cannot seem to finish any of them without a structured schedule.",
+    "expected_relevance": "medium"
+  },
+  {
+    "title": "How do you organize self-paced video learning?",
+    "snippet": "Between scattered tutorials, bookmarks, and notes, my online learning routine feels completely unstructured.",
+    "expected_relevance": "medium"
+  },
+  {
+    "title": "Top 10 YouTube channels for marketing in 2026",
+    "snippet": "Check out our curated list of the best B2B marketing YouTube channels to grow your brand this year!",
+    "expected_relevance": "low"
+  },
+  {
+    "title": "Excited to launch our new YouTube podcast!",
+    "snippet": "Episode 1 is live now. Subscribe to our channel for weekly founder interviews and SaaS growth tips.",
+    "expected_relevance": "low"
+  },
+  {
+    "title": "We are hiring a Senior Video Editor",
+    "snippet": "Join our creative team to produce high-retention YouTube videos for enterprise clients. Apply today!",
+    "expected_relevance": "low"
+  }
+]
