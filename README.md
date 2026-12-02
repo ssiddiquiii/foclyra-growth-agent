@@ -14,13 +14,30 @@ A locally running, modular AI lead discovery harness for **Foclyra** that finds 
 
 ```mermaid
 flowchart LR
-    UI["Web Dashboard (FastAPI + Jinja2)"] --> API["FastAPI Routes"]
-    API --> Pipe["Discovery Pipeline"]
-    Pipe --> QG["Query Generator (Ollama)"]
-    Pipe --> Search["Search Provider (Brave API)"]
-    Pipe --> LLM["Lead Analyzer & Drafter (Ollama + Pydantic)"]
-    Pipe --> DB["SQLite Repository (Deduplicated Leads)"]
-    API --> DB
+    subgraph Entry["1. Entry Points"]
+        U["User (Browser)"] --> UI["Web Dashboard (FastAPI + Jinja2)"]
+        AI["AI Client"] --> MCP["MCP Server (discover_leads, list_leads)"]
+    end
+
+    subgraph Search["2. Query & Pluggable Search"]
+        UI --> Pipe["Discovery Pipeline"]
+        MCP --> Pipe
+        Pipe --> QG["Query Gen (Ollama qwen3.5:4b)"]
+        QG --> SP{"SearchProvider (Protocol)"}
+        SP -->|"Free"| DDG["Reddit / LinkedIn (ddgs)"]
+        SP -->|"Free API"| HN["Hacker News (Algolia)"]
+        SP -->|"Optional"| Brave["Brave Search API"]
+    end
+
+    subgraph AI_DB["3. Filter, Score & Save"]
+        DDG & HN & Brave --> Dedup["URL Canonicalizer (No Duplicates)"]
+        Dedup --> LLM["Score + Draft (Ollama + Pydantic)"]
+        LLM -->|"High / Medium"| DB[("SQLite WAL (data/leads.db)")]
+    end
+
+    subgraph Action["4. Human-in-the-Loop"]
+        DB -->|"Review & Edit"| Review["Approve & Manual Outreach"]
+    end
 ```
 
 ## Project Structure
