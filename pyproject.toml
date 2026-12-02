@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "foclyra-growth-agent"
 version = "0.1.0"
 description = "Local AI lead discovery harness for Foclyra"
-readme = "foclyra_growth_agent_prd.md"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
