@@ -3,7 +3,9 @@
 import logging
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import quote_plus
 
+import httpx
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -15,6 +17,7 @@ from foclyra_agent.pipeline import DiscoveryPipeline
 from foclyra_agent.search.base import SearchProvider
 from foclyra_agent.search.brave import BraveSearchProvider
 from foclyra_agent.search.duckduckgo import DuckDuckGoSearchProvider
+from foclyra_agent.search.hackernews import HackerNewsSearchProvider
 from foclyra_agent.storage.db import LeadRepository
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
@@ -30,6 +33,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     repo = LeadRepository(cfg.database_path)
     app.state.repo = repo
     app.state.settings = cfg
+
+    @app.get("/health")
+    async def health() -> dict:
+        """Check local SQLite and Ollama reachability."""
+        db_ok = True
+        try:
+            repo.list_leads()
+        except Exception:
+            db_ok = False
+
+        ollama_ok = False
+        try:
+            async with httpx.AsyncClient(timeout=3.0) as client:
+                resp = await client.get(f"{cfg.ollama_base_url.rstrip('/')}/api/tags")
+                ollama_ok = resp.status_code == 200
+        except Exception:
+            ollama_ok = False
+
+        return {
+            "status": "ok" if (db_ok and ollama_ok) else "degraded",
+            "database": "ok" if db_ok else "error",
+            "ollama": "ok" if ollama_ok else "unreachable",
+        }
 
     @app.get("/", response_class=HTMLResponse)
     async def dashboard(
@@ -57,8 +83,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/discover")
     async def run_discovery(
         topic: Annotated[str, Form()],
-        platform: Annotated[str, Form()] = "both",
-        timelimit: Annotated[str, Form()] = "m",
+        platform: Annotated[str, Form()] = "reddit",
+        timelimit: Annotated[str, Form()] = "",
     ) -> RedirectResponse:
         cleaned = topic.strip()
         if not cleaned:
@@ -71,6 +97,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "/?message=BRAVE_API_KEY+is+not+set+in+.env.", status_code=303
                 )
             provider = BraveSearchProvider(api_key=cfg.brave_api_key)
+        elif platform == "hackernews":
+            provider = HackerNewsSearchProvider()
         else:
             platforms = ("reddit", "linkedin") if platform == "both" else (platform,)
             tl = timelimit if timelimit in ("d", "w", "m") else None
@@ -82,13 +110,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             drafting_model=cfg.drafting_model,
         )
         pipeline = DiscoveryPipeline(provider, llm, repo)
-        summary = await pipeline.run(cleaned)
+        summary = await pipeline.run(cleaned, queries_count=2, results_per_query=5)
         msg = (
-            f"Found+{summary.posts_found}+new+posts,+"
-            f"saved+{summary.leads_saved}+qualified+leads,+"
-            f"skipped+{summary.duplicates_skipped}+duplicates."
+            f"Found {summary.posts_found} new posts, "
+            f"saved {summary.leads_saved} qualified leads, "
+            f"skipped {summary.duplicates_skipped} duplicates."
         )
-        return RedirectResponse(f"/?message={msg}", status_code=303)
+        if summary.errors:
+            msg += f" ({len(summary.errors)} warning(s): {summary.errors[0]})"
+        return RedirectResponse(f"/?message={quote_plus(msg)}", status_code=303)
 
     @app.post("/leads/{lead_id}/status")
     async def update_status(

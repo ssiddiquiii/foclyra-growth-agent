@@ -2,9 +2,11 @@
 
 import asyncio
 import logging
+import time
 from collections.abc import Iterable
 
 from ddgs import DDGS
+from tenacity import retry, stop_after_attempt, wait_fixed
 
 from foclyra_agent.models import SearchResult
 from foclyra_agent.storage.db import canonicalize_url
@@ -24,14 +26,16 @@ class DuckDuckGoSearchProvider:
         self,
         platforms: Iterable[str] = ("reddit", "linkedin"),
         timelimit: str | None = None,
-        backend: str = "google,bing",
+        backend: str = "yahoo",
     ) -> None:
         valid = [p for p in platforms if p in PLATFORM_FILTERS]
         self.platforms = valid or ["reddit", "linkedin"]
         self.timelimit = timelimit  # "d" (day), "w" (week), "m" (month), or None
         self.backend = backend
 
+    @retry(stop=stop_after_attempt(2), wait=wait_fixed(1), reraise=True)
     def _search_sync(self, scoped_query: str, count: int) -> list[dict]:
+        time.sleep(1.0)
         with DDGS() as ddgs:
             return list(
                 ddgs.text(
