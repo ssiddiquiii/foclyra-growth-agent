@@ -7,12 +7,27 @@ from urllib.parse import urlparse, urlunparse
 
 from foclyra_agent.models import Lead, RelevanceLevel, ReviewStatus
 
+_HOST_ALIASES: dict[str, str] = {
+    "reddit.com": "www.reddit.com",
+    "old.reddit.com": "www.reddit.com",
+    "np.reddit.com": "www.reddit.com",
+    "linkedin.com": "www.linkedin.com",
+    "m.linkedin.com": "www.linkedin.com",
+}
+
+_SORT_CLAUSES: dict[str, str] = {
+    "recent": "ORDER BY discovery_date DESC, score DESC",
+    "older": "ORDER BY discovery_date ASC, score DESC",
+    "score": "ORDER BY score DESC, discovery_date DESC",
+}
+
 
 def canonicalize_url(url: str) -> str:
-    """Normalize a URL by stripping query params, fragments, and trailing slashes."""
+    """Normalize a URL by stripping query params, fragments, trailing slashes, and host aliases."""
     parsed = urlparse(url.strip())
     scheme = parsed.scheme.lower() or "https"
-    netloc = parsed.netloc.lower()
+    raw_netloc = parsed.netloc.lower()
+    netloc = _HOST_ALIASES.get(raw_netloc, raw_netloc)
     path = parsed.path.rstrip("/")
     return urlunparse((scheme, netloc, path, "", "", ""))
 
@@ -106,21 +121,35 @@ class LeadRepository:
         self,
         relevance: RelevanceLevel | None = None,
         status: ReviewStatus | None = None,
+        platform: str | None = None,
+        sort: str = "recent",
     ) -> list[Lead]:
-        """Return stored leads, optionally filtered by relevance and review status."""
+        """Return stored leads filtered by platform/relevance/status and sorted."""
         query = "SELECT * FROM leads WHERE 1=1"
         params: list[str] = []
+        if platform:
+            query += " AND platform = ?"
+            params.append(platform.lower())
         if relevance:
             query += " AND relevance = ?"
             params.append(relevance.value)
         if status:
             query += " AND review_status = ?"
             params.append(status.value)
-        query += " ORDER BY score DESC, discovery_date DESC"
+        order_by = _SORT_CLAUSES.get(sort, _SORT_CLAUSES["recent"])
+        query += f" {order_by}"
 
         with self._connect() as conn:
             rows = conn.execute(query, params).fetchall()
         return [self._row_to_lead(row) for row in rows]
+
+    def count_by_platform(self) -> dict[str, int]:
+        """Return lead counts grouped by platform."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT platform, COUNT(*) AS cnt FROM leads GROUP BY platform"
+            ).fetchall()
+        return {row["platform"]: row["cnt"] for row in rows}
 
     def update_review_status(self, lead_id: int, status: ReviewStatus) -> bool:
         """Update a lead's human review status."""

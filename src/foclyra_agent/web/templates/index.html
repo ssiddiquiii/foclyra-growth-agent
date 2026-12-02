@@ -76,6 +76,23 @@
     .lead-title { font-size: 1.1rem; font-weight: 600; color: var(--accent); text-decoration: none; }
     .meta { font-size: 0.85rem; color: var(--muted); margin: 0.35rem 0; }
     .empty { text-align: center; color: var(--muted); padding: 2rem; }
+    .tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .tab {
+      padding: 0.5rem 0.95rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .tab.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+    .badge.platform { background: rgba(56, 189, 248, 0.15); color: var(--accent); }
   </style>
 </head>
 <body>
@@ -110,8 +127,28 @@
       </form>
     </div>
 
+    <div class="tabs" role="tablist" aria-label="Platform Tabs">
+      <a class="tab {% if not selected_platform %}active{% endif %}"
+         href="/?relevance={{ selected_relevance }}&status={{ selected_status }}&sort={{ selected_sort }}">
+        All ({{ total_leads }})
+      </a>
+      <a class="tab {% if selected_platform == 'reddit' %}active{% endif %}"
+         href="/?platform=reddit&relevance={{ selected_relevance }}&status={{ selected_status }}&sort={{ selected_sort }}">
+        Reddit ({{ platform_counts.get('reddit', 0) }})
+      </a>
+      <a class="tab {% if selected_platform == 'linkedin' %}active{% endif %}"
+         href="/?platform=linkedin&relevance={{ selected_relevance }}&status={{ selected_status }}&sort={{ selected_sort }}">
+        LinkedIn ({{ platform_counts.get('linkedin', 0) }})
+      </a>
+      <a class="tab {% if selected_platform == 'hackernews' %}active{% endif %}"
+         href="/?platform=hackernews&relevance={{ selected_relevance }}&status={{ selected_status }}&sort={{ selected_sort }}">
+        Hacker News ({{ platform_counts.get('hackernews', 0) }})
+      </a>
+    </div>
+
     <div class="panel">
       <form method="get" action="/" class="row">
+        <input type="hidden" name="platform" value="{{ selected_platform }}" />
         <label>Relevance:
           <select name="relevance">
             <option value="">All</option>
@@ -132,7 +169,14 @@
             {% endfor %}
           </select>
         </label>
-        <button type="submit" class="secondary">Filter</button>
+        <label>Sort:
+          <select name="sort">
+            <option value="recent" {% if selected_sort == 'recent' %}selected{% endif %}>Recent First</option>
+            <option value="older" {% if selected_sort == 'older' %}selected{% endif %}>Older First</option>
+            <option value="score" {% if selected_sort == 'score' %}selected{% endif %}>Highest Score</option>
+          </select>
+        </label>
+        <button type="submit" class="secondary">Apply</button>
       </form>
     </div>
 
@@ -147,6 +191,7 @@
           {{ lead.title }}
         </a>
         <div>
+          <span class="badge platform">{{ lead.platform }}</span>
           <span class="badge {{ lead.relevance.value }}">{{ lead.relevance.value }} ({{ lead.score }})</span>
           <span class="badge low">{{ lead.review_status.value }}</span>
         </div>

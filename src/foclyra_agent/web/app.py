@@ -60,20 +60,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/", response_class=HTMLResponse)
     async def dashboard(
         request: Request,
+        platform: str | None = None,
         relevance: str | None = None,
         status: str | None = None,
+        sort: str = "recent",
         message: str | None = None,
     ) -> HTMLResponse:
+        platform_filter = (
+            platform.lower() if platform in ("reddit", "linkedin", "hackernews") else None
+        )
         rel_filter = RelevanceLevel(relevance) if relevance in RelevanceLevel else None
         status_filter = ReviewStatus(status) if status in ReviewStatus else None
-        leads = repo.list_leads(relevance=rel_filter, status=status_filter)
+        sort_key = sort if sort in ("recent", "older", "score") else "recent"
+
+        leads = repo.list_leads(
+            relevance=rel_filter,
+            status=status_filter,
+            platform=platform_filter,
+            sort=sort_key,
+        )
+        platform_counts = repo.count_by_platform()
+        total_leads = sum(platform_counts.values())
         return templates.TemplateResponse(
             request=request,
             name="index.html",
             context={
                 "leads": leads,
+                "selected_platform": platform_filter or "",
                 "selected_relevance": relevance or "",
                 "selected_status": status or "",
+                "selected_sort": sort_key,
+                "platform_counts": platform_counts,
+                "total_leads": total_leads,
                 "message": message,
                 "relevance_levels": list(RelevanceLevel),
                 "review_statuses": list(ReviewStatus),

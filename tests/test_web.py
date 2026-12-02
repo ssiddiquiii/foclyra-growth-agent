@@ -37,8 +37,14 @@ def test_dashboard_renders_and_updates_lead_status(tmp_path: Path) -> None:
     )
     assert saved is not None and saved.id is not None
 
-    res = client.get("/")
+    res = client.get("/?platform=linkedin&sort=recent")
+    assert res.status_code == 200
     assert "YouTube focus issue" in res.text
+    assert "Reddit (0)" in res.text
+
+    res_reddit = client.get("/?platform=reddit&sort=older")
+    assert res_reddit.status_code == 200
+    assert "YouTube focus issue" not in res_reddit.text
 
     approve = client.post(
         f"/leads/{saved.id}/status",
