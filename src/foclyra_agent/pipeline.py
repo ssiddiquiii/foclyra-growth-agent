@@ -1,6 +1,8 @@
 """Deterministic, observable lead discovery pipeline."""
 
 import logging
+import re
+from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel, Field
 
@@ -11,6 +13,33 @@ from foclyra_agent.storage.db import LeadRepository
 
 logger = logging.getLogger(__name__)
 
+_LINKEDIN_ACTIVITY_RE = re.compile(r"(?:activity-|urn:li:activity:)(\d{15,22})")
+
+
+def extract_linkedin_post_date(url: str) -> datetime | None:
+    """Decode the creation timestamp embedded in a LinkedIn activity ID."""
+    match = _LINKEDIN_ACTIVITY_RE.search(url)
+    if not match:
+        return None
+    try:
+        timestamp_ms = int(match.group(1)) >> 22
+        return datetime.fromtimestamp(timestamp_ms / 1000.0, tz=UTC)
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def _resolve_post_datetime(result: SearchResult) -> datetime | None:
+    """Best-effort publish datetime from post_date (ISO) or LinkedIn activity ID."""
+    if result.post_date:
+        try:
+            parsed = datetime.fromisoformat(result.post_date.replace("Z", "+00:00"))
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+        except ValueError:
+            pass
+    if result.platform == "linkedin":
+        return extract_linkedin_post_date(result.url)
+    return None
+
 
 class DiscoverySummary(BaseModel):
     """Structured report returned after a discovery run."""
@@ -19,6 +48,7 @@ class DiscoverySummary(BaseModel):
     queries: list[str] = Field(default_factory=list)
     posts_found: int = 0
     duplicates_skipped: int = 0
+    stale_posts_skipped: int = 0
     leads_saved: int = 0
     low_relevance_skipped: int = 0
     errors: list[str] = Field(default_factory=list)
@@ -43,9 +73,16 @@ class DiscoveryPipeline:
         queries_count: int = 3,
         results_per_query: int = 10,
         save_low_relevance: bool = False,
+        max_posts: int | None = None,
+        max_age_days: int | None = 365,
     ) -> DiscoverySummary:
         """Execute a full lead discovery run for the given topic."""
         summary = DiscoverySummary(topic=topic)
+        cutoff = (
+            datetime.now(UTC) - timedelta(days=max_age_days)
+            if max_age_days is not None
+            else None
+        )
 
         # 1. Generate targeted search queries
         try:
@@ -60,6 +97,8 @@ class DiscoveryPipeline:
         seen_urls: set[str] = set()
         candidates: list[SearchResult] = []
         for query in queries:
+            if max_posts is not None and len(candidates) >= max_posts:
+                break
             try:
                 results = await self.search_provider.search(query, count=results_per_query)
             except Exception as exc:
@@ -68,11 +107,19 @@ class DiscoveryPipeline:
                 continue
 
             for result in results:
+                post_dt = _resolve_post_datetime(result)
+                if post_dt is not None and not result.post_date:
+                    result = result.model_copy(update={"post_date": post_dt.strftime("%Y-%m-%d")})
+                if cutoff is not None and post_dt is not None and post_dt < cutoff:
+                    summary.stale_posts_skipped += 1
+                    continue
                 if result.canonical_url in seen_urls or self.repository.exists(result.url):
                     summary.duplicates_skipped += 1
                     continue
                 seen_urls.add(result.canonical_url)
                 candidates.append(result)
+                if max_posts is not None and len(candidates) >= max_posts:
+                    break
 
         summary.posts_found = len(candidates)
 

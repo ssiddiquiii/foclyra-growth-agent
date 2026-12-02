@@ -128,12 +128,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             drafting_model=cfg.drafting_model,
         )
         pipeline = DiscoveryPipeline(provider, llm, repo)
-        summary = await pipeline.run(cleaned, queries_count=2, results_per_query=5)
+        summary = await pipeline.run(
+            cleaned, queries_count=2, results_per_query=5, max_posts=5
+        )
         msg = (
             f"Found {summary.posts_found} new posts, "
             f"saved {summary.leads_saved} qualified leads, "
-            f"skipped {summary.duplicates_skipped} duplicates."
+            f"skipped {summary.duplicates_skipped} duplicates"
         )
+        if summary.stale_posts_skipped:
+            msg += f", skipped {summary.stale_posts_skipped} old (>1yr)"
+        msg += "."
         if summary.errors:
             msg += f" ({len(summary.errors)} warning(s): {summary.errors[0]})"
         return RedirectResponse(f"/?message={quote_plus(msg)}", status_code=303)

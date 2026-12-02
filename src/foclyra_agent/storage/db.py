@@ -7,14 +7,6 @@ from urllib.parse import urlparse, urlunparse
 
 from foclyra_agent.models import Lead, RelevanceLevel, ReviewStatus
 
-_HOST_ALIASES: dict[str, str] = {
-    "reddit.com": "www.reddit.com",
-    "old.reddit.com": "www.reddit.com",
-    "np.reddit.com": "www.reddit.com",
-    "linkedin.com": "www.linkedin.com",
-    "m.linkedin.com": "www.linkedin.com",
-}
-
 _SORT_CLAUSES: dict[str, str] = {
     "recent": "ORDER BY discovery_date DESC, score DESC",
     "older": "ORDER BY discovery_date ASC, score DESC",
@@ -27,7 +19,12 @@ def canonicalize_url(url: str) -> str:
     parsed = urlparse(url.strip())
     scheme = parsed.scheme.lower() or "https"
     raw_netloc = parsed.netloc.lower()
-    netloc = _HOST_ALIASES.get(raw_netloc, raw_netloc)
+    if raw_netloc == "linkedin.com" or raw_netloc.endswith(".linkedin.com"):
+        netloc = "www.linkedin.com"
+    elif raw_netloc == "reddit.com" or raw_netloc.endswith(".reddit.com"):
+        netloc = "www.reddit.com"
+    else:
+        netloc = raw_netloc
     path = parsed.path.rstrip("/")
     return urlunparse((scheme, netloc, path, "", "", ""))
 

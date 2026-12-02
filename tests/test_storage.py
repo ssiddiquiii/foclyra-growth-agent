@@ -13,6 +13,10 @@ def test_canonicalize_url_strips_tracking_and_trailing_slash() -> None:
         canonicalize_url("https://old.reddit.com/r/productivity/comments/1/?ref=share")
         == "https://www.reddit.com/r/productivity/comments/1"
     )
+    assert (
+        canonicalize_url("https://in.linkedin.com/posts/peter-duffy-123/")
+        == "https://www.linkedin.com/posts/peter-duffy-123"
+    )
 
 
 def test_save_deduplicates_and_updates_status(tmp_path: Path) -> None:

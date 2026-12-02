@@ -11,3 +11,4 @@
 3. **Local LLM Defaults:** Keep `"think": False` on Ollama `/api/chat` structured-output calls so local CPU inference stays fast.
 4. **Resilient External Calls:** Wrap external search and LLM network calls with `tenacity` retries and explicit timeouts.
 5. **Verification:** Run `.venv/bin/ruff check src tests scripts` and `.venv/bin/pytest -v` after code changes.
+6. **Git Approval Gate:** Never run `git commit` or `git push` without explicit user approval first.
