@@ -40,3 +40,7 @@ def test_save_deduplicates_and_updates_status(tmp_path: Path) -> None:
     approved = repo.list_leads(status=ReviewStatus.APPROVED)
     assert len(approved) == 1
     assert approved[0].outreach_draft == "Updated draft"
+
+    with repo._connect() as conn:
+        mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
+    assert mode.lower() == "wal"

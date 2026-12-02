@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import httpx
+import respx
 from fastapi.testclient import TestClient
 
 from foclyra_agent.config import Settings
@@ -45,3 +47,16 @@ def test_dashboard_renders_and_updates_lead_status(tmp_path: Path) -> None:
     )
     assert approve.status_code == 303
     assert app.state.repo.list_leads()[0].review_status.value == "approved"
+
+
+def test_health_endpoint_reports_status(tmp_path: Path) -> None:
+    settings = Settings(database_path=tmp_path / "health.db")
+    client = TestClient(create_app(settings=settings))
+
+    with respx.mock:
+        respx.get("http://localhost:11434/api/tags").mock(
+            return_value=httpx.Response(200, json={"models": []})
+        )
+        res = client.get("/health")
+    assert res.status_code == 200
+    assert res.json() == {"status": "ok", "database": "ok", "ollama": "ok"}

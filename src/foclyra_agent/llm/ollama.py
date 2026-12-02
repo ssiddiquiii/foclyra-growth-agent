@@ -51,7 +51,7 @@ class OllamaLLMClient:
         base_url: str = "http://localhost:11434",
         classifier_model: str = "qwen3.5:4b",
         drafting_model: str = "qwen3.5:4b",
-        timeout: float = 60.0,
+        timeout: float = 120.0,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.classifier_model = classifier_model
@@ -75,6 +75,7 @@ class OllamaLLMClient:
         payload = {
             "model": model,
             "stream": False,
+            "think": False,
             "format": response_model.model_json_schema(),
             "messages": [
                 {"role": "system", "content": system_prompt},
